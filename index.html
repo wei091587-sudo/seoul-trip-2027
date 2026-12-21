@@ -56,7 +56,15 @@ function saveLocal(){localStorage.setItem("seoul2027",JSON.stringify(data))}
 function esc(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function fmt(n){return Number(n||0).toLocaleString("zh-TW",{maximumFractionDigits:0})}
 function setStatus(s){document.getElementById("syncStatus").innerHTML=s}
-function mark(){saveLocal();if(online){clearTimeout(dirtyTimer);dirtyTimer=setTimeout(pushCloud,500)}}
+let lastLocalEdit = 0;
+function mark(){
+  lastLocalEdit = Date.now();
+  saveLocal();
+  if(online){
+    clearTimeout(dirtyTimer);
+    dirtyTimer = setTimeout(pushCloud, 400);
+  }
+}
 function nav(){let items=data.pages;document.getElementById("tabs").innerHTML=items.map(([id,n,ic])=>`<button class="tab ${tab===id?"active":""}" onclick="go('${id}')">${ic} ${esc(n)}</button>`).join("");document.getElementById("bottomnav").innerHTML=items.slice(0,5).map(([id,n,ic])=>`<button class="${tab===id?"active":""}" onclick="go('${id}')"><span>${ic}</span>${esc(n)}</button>`).join("")+`<button onclick="go('more')"><span>☰</span>更多</button>`}
 function go(t){tab=t;render()}
 function render(){nav();let root=document.getElementById("main");if(tab==="more"){root.innerHTML=`<section class="panel"><h2>更多分頁</h2><div class="grid">${data.pages.slice(5).map(([id,n,ic])=>`<button class="card" onclick="go('${id}')">${ic} ${esc(n)}</button>`).join("")}</div></section>`;return}
