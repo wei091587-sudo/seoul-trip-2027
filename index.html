@@ -323,6 +323,7 @@ async function subscribe() {
       },
       (payload) => {
         if (payload.new?.data) {
+         if (Date.now() - lastLocalEdit < 1500) return;
           data = { ...clone(START), ...payload.new.data };
           saveLocal();
           render();
