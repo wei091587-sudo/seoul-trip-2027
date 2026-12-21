@@ -70,14 +70,38 @@ function go(t){tab=t;render()}
 function render(){nav();let root=document.getElementById("main");if(tab==="more"){root.innerHTML=`<section class="panel"><h2>更多分頁</h2><div class="grid">${data.pages.slice(5).map(([id,n,ic])=>`<button class="card" onclick="go('${id}')">${ic} ${esc(n)}</button>`).join("")}</div></section>`;return}
 let f={overview:overview,itinerary:itinerary,expenses:expenses,luggage:luggage,foods:foods,guide:guide,apps:apps,shopping:shopping,custom:custom}[tab];root.innerHTML=f?f():(data.customPages||[]).find(x=>x.id===tab)?customPage(tab):overview()}
 function panel(title,sub,body){return `<section class="panel"><h2>${title}</h2><p class="sub">${sub||""}</p>${body}</section>`}
-function overview(){return panel("✈ 航班與住宿","Taipei ⇄ Seoul · 兩位旅人",`
+function overview(){
+  const hotelAddr = "7-7 Myeongdong 10-gil, Jung-gu, Seoul 04537, South Korea";
+  const hotelNaver = "ZIYOLK MYEONGDONG";
+  return panel("✈ 航班與住宿","Taipei ⇄ Seoul · 兩位旅人",`
 <div class="grid">
 <div class="card"><div class="label">OUTBOUND · 2027/06/14</div><div class="flight"><div class="airport"><strong>07:45</strong><small>TPE 桃園 T1</small></div><div class="plane">CI160<br><small>2小時40分</small></div><div class="airport"><strong>11:25</strong><small>ICN 仁川 T2</small></div></div><p>中華航空 CI160｜座位 12A｜艙等 TWSHECB, N｜託運 1 件</p></div>
 <div class="card"><div class="label">RETURN · 2027/06/20</div><div class="flight"><div class="airport"><strong>20:05</strong><small>ICN 仁川 T2</small></div><div class="plane">CI163<br><small>2小時45分</small></div><div class="airport"><strong>21:50</strong><small>TPE 桃園 T1</small></div></div><p>中華航空 CI163｜座位 14B｜艙等 TWSHECB, N｜託運 1 件</p></div>
-<div class="card"><div class="label">HOTEL · SEOUL</div><h3>ZIYOLK MYEONGDONG</h3><p>入住：15:00 後<br>退房：11:00 前<br>櫃台：每日 09:00–23:00<br>提供自助入住服務亭</p><p class="smalltext">地址／電話：請補充確認資料</p></div>
-<div class="card"><div class="label">CHECK-IN REMINDER</div><h3>深夜抵達提醒</h3><p>住宿備註：預計入住日 23:00 後抵達，請至少提前 1 天電話聯繫住宿，確認自助入住流程。</p><p class="smalltext">注意：航班 11:25 抵達仁川，與「23:00 後抵達飯店」的時間描述請再確認。</p></div></div>
+<div class="card">
+  <div class="label">HOTEL · SEOUL · 2025 年翻新</div>
+  <h3>明洞 ZIYOLK（ZIYOLK MYEONGDONG）</h3>
+  <p class="address">📍 7-7 Myeongdong 10-gil, 中區, 04537 首爾, 韓國</p>
+  <div class="copyline" style="margin:8px 0">
+    <button class="btn small" onclick="copyText('${hotelAddr}')">複製英文地址</button>
+    <button class="btn small" onclick="naver('${hotelNaver}')">NAVER 導航</button>
+  </div>
+  <p>入住：<b>15:00 後</b>｜退房：<b>11:00 前</b><br>櫃台：每日 09:00–23:00（提供自助入住服務亭）</p>
+  <p class="smalltext">備註：若預計 23:00 後抵達，請至少提前 1 天電話聯繫住宿。每次住宿提供一次客房清潔。</p>
+</div>
+<div class="card">
+  <div class="label">FACILITIES & LOCATION · 設施與周邊</div>
+  <p><b>設施：</b>免費公共 Wi-Fi、共用廚房（免費）、電梯、淨水器、洗衣服務、行李寄放（收費）、送機服務、空調（僅冷氣）、無停車場</p>
+  <p><b>衛浴備品：</b>淋浴（雨淋蓮蓬頭）、吹風機、護髮乳、牙膏（免費）、拖鞋、免費瓶裝水</p>
+  <p class="smalltext">
+    <b>🚇 交通：</b>明洞站 280m｜乙支路入口站 390m｜首爾站 1.8km<br>
+    <b>🛍 購物：</b>OLIVE YOUNG 明洞旗艦店 &lt;100m｜daiso 100m｜蘭芝 100m｜美利來 290m｜樂天百貨/免稅店 380m<br>
+    <b>📍 地標：</b>明洞購物街 110m｜明洞聖堂 160m｜亂打秀 170m
+  </p>
+</div>
+</div>
 <div class="notice">♡ 旅程日期：2027/06/14（一）– 06/20（日）｜共 7 天 6 夜｜2 人</div>
-<div class="formrow"><button class="btn" onclick="copyText('CI160 2027/06/14 07:45 TPE T1 → 11:25 ICN T2\\nCI163 2027/06/20 20:05 ICN T2 → 21:50 TPE T1')">複製航班摘要</button></div>`) }
+<div class="formrow"><button class="btn" onclick="copyText('CI160 2027/06/14 07:45 TPE T1 → 11:25 ICN T2\\nCI163 2027/06/20 20:05 ICN T2 → 21:50 TPE T1')">複製航班摘要</button></div>`);
+}
 function itinerary(){let d=data.itinerary[day]||data.itinerary[0];return panel("🗓 每日行程","點選日期切換；可編輯、調整順序或加入臨時景點。",`
 <div class="daybar">${data.itinerary.map((x,i)=>`<button class="daybtn ${day===i?"active":""}" onclick="day=${i};render()"><b>DAY ${i+1}</b>${x.date.slice(5).replace("-","/")}</button>`).join("")}</div>
 <div class="formrow"><div class="field" style="flex:1"><label>當日主題</label><input id="dayname" value="${esc(d.name)}" onchange="data.itinerary[${day}].name=this.value;mark()"></div><button class="btn" onclick="addEvent()">＋ 新增行程</button></div>
