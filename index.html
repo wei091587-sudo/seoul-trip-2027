@@ -138,11 +138,105 @@ function openSettings(){let s=document.getElementById("settings");if(s){s.remove
 async function connectCloud(mode){try{let url=val("sburl").trim(),key=val("sbkey").trim();if(!url||!key)throw Error("請先填入 Supabase URL 與公開金鑰");localStorage.setItem("sburl",url);localStorage.setItem("sbkey",key);if(!supa){await loadSupabase();supa=window.supabase.createClient(url,key)}let email=val("sbemail"),password=val("sbpass");let res=mode==="signup"?await supa.auth.signUp({email,password}):await supa.auth.signInWithPassword({email,password});if(res.error)throw res.error;if(mode==="signup"&&!res.data.session){msg("註冊成功！請依 Email 完成驗證，再回來登入。");return}msg("登入成功！");setStatus("● <b>已登入雲端</b>｜尚未加入旅遊空間");}catch(e){msg(e.message)}}
 function loadSupabase(){return new Promise((resolve,reject)=>{if(window.supabase)return resolve();let s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";s.onload=resolve;s.onerror=reject;document.head.appendChild(s)})}
 function msg(t){let e=document.getElementById("cloudMsg");if(e)e.textContent=t;else alert(t)}
-async function logoutCloud(){if(supa)await supa.auth.signOut();online=false;roomId=null;if(realtime)await supa.removeChannel(realtime);setStatus("● 已登出｜本機儲存");msg("已登出。")}
-async function createRoom(){try{await ensureSupa();let code=val("joincode").trim().toUpperCase()||Math.random().toString(36).slice(2,10).toUpperCase();let {data:id,error}=await supa.rpc("create_trip_room",{p_code:code});if(error)throw error;roomId=id;localStorage.setItem("roomId",id);await pushCloud();subscribe();msg("旅遊空間建立成功！邀請碼："+code+"（請分享給旅伴）");}catch(e){msg("建立失敗："+e.message)}}
-async function joinRoom(){try{await ensureSupa();let code=val("joincode").trim().toUpperCase();let {data:id,error}=await supa.rpc("join_trip_room",{p_code:code});if(error)throw error;roomId=id;localStorage.setItem("roomId",id);let {data:r,error:e}=await supa.from("trip_data").select("data").eq("trip_id",id).single();if(e)throw e;data={...clone(START),...(r.data||{})};saveLocal();online=true;subscribe();render();msg("成功加入！現在開始同步。")}catch(e){msg("加入失敗："+e.message)}}
-async function ensureSupa(){if(!supa){await loadSupabase();supa=window.supabase.createClient(localStorage.getItem("sburl"),localStorage.getItem("sbkey"))}let {data:u}=await supa.auth.getUser();if(!u.user)throw Error("請先登入帳號")}
-async function pushCloud(){if(!online||!roomId||!supa)return;try{let {error}=await supa.from("trip_data").update({data,updated_at:new Date().toISOString()}).eq("trip_id",roomId);if(error)throw error;setStatus("● <b>雲端同步完成</b>｜兩人共同編輯中")}catch(e){setStatus("● <span style='color:#b45b65'>同步失敗，資料仍保留在本機</span>")}}
-function subscribe(){if(realtime)supa.removeChannel(realtime);online=true;realtime=supa.channel("trip-"+roomId).on("postgres_changes",{event:"UPDATE",schema:"public",table:"trip_data",filter:"trip_id=eq."+roomId},payload=>{if(payload.new?.data){data={...clone(START),...payload.new.data};saveLocal();render();setStatus("● <b>收到旅伴更新</b>｜雲端同步中")}}).subscribe();setStatus("● <b>雲端同步已連線</b>｜兩人共同編輯中")}
+let onlineUsers = [];
+let statusResetTimer = null;
+
+function renderOnlineStatus(actionText = "") {
+  const names = onlineUsers.length ? onlineUsers.join("、") : "只有你";
+  const prefix = actionText ? `● <b>${actionText}</b>` : `● <b>雲端同步完成</b>`;
+  setStatus(`${prefix}｜線上共編：${esc(names)}`);
+}
+
+async function logoutCloud() {
+  try {
+    if (realtime && supa) {
+      await supa.removeChannel(realtime);
+    }
+    if (supa) {
+      await supa.auth.signOut();
+    }
+  } catch (e) {}
+  online = false;
+  roomId = null;
+  realtime = null;
+  onlineUsers = [];
+  clearTimeout(statusResetTimer);
+  localStorage.removeItem("roomId");
+  setStatus("● 已登出｜目前使用本機儲存");
+  msg("已登出。");
+}
+
+async function pushCloud() {
+  if (!online || !roomId || !supa) return;
+  try {
+    renderOnlineStatus("正在同步...");
+    let { error } = await supa
+      .from("trip_data")
+      .update({ data, updated_at: new Date().toISOString() })
+      .eq("trip_id", roomId);
+    if (error) throw error;
+    renderOnlineStatus("雲端同步完成");
+  } catch (e) {
+    setStatus("● <span style='color:#b45b65'>同步失敗，資料仍保留在本機</span>");
+  }
+}
+
+async function subscribe() {
+  if (realtime && supa) {
+    await supa.removeChannel(realtime);
+  }
+  online = true;
+
+  // 取得目前登入使用者的 Email 當作顯示名稱
+  let myLabel = "旅伴";
+  try {
+    const { data: u } = await supa.auth.getUser();
+    if (u?.user?.email) {
+      myLabel = u.user.email.split("@")[0];
+    }
+  } catch (e) {}
+
+  realtime = supa
+    .channel("trip-" + roomId, {
+      config: { presence: { key: myLabel + "-" + uid().slice(0, 4) } }
+    })
+    .on("presence", { event: "sync" }, () => {
+      const state = realtime.presenceState();
+      const list = Object.values(state)
+        .flat()
+        .map((x) => x.user)
+        .filter(Boolean);
+      onlineUsers = [...new Set(list)];
+      renderOnlineStatus("雲端同步完成");
+    })
+    .on(
+      "postgres_changes",
+      {
+        event: "UPDATE",
+        schema: "public",
+        table: "trip_data",
+        filter: "trip_id=eq." + roomId
+      },
+      (payload) => {
+        if (payload.new?.data) {
+          data = { ...clone(START), ...payload.new.data };
+          saveLocal();
+          render();
+          renderOnlineStatus("收到旅伴更新");
+          clearTimeout(statusResetTimer);
+          statusResetTimer = setTimeout(() => {
+            if (online) renderOnlineStatus("雲端同步完成");
+          }, 2000);
+        }
+      }
+    )
+    .subscribe(async (status) => {
+      if (status === "SUBSCRIBED") {
+        await realtime.track({ user: myLabel, at: new Date().toISOString() });
+        renderOnlineStatus("雲端同步完成");
+      }
+    });
+}
+ 
 (async function boot(){render();let u=localStorage.getItem("sburl"),k=localStorage.getItem("sbkey"),r=localStorage.getItem("roomId");if(u&&k&&r){try{await loadSupabase();supa=window.supabase.createClient(u,k);let {data:user}=await supa.auth.getUser();if(user.user){roomId=r;let {data:row,error}=await supa.from("trip_data").select("data").eq("trip_id",r).single();if(!error&&row){data={...clone(START),...row.data};saveLocal();subscribe();render()}}}catch(e){}}})();
 </script></body></html>
