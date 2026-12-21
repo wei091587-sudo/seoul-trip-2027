@@ -92,11 +92,36 @@ function editExpense(i){let x=data.expenses[i],v=prompt("修改金額",x.amount)
 function deleteExpense(i){if(confirm("刪除這筆支出？")){data.expenses.splice(i,1);mark();render()}}
 function setRate(){let v=prompt("輸入 1 KRW 可換算多少 TWD",data.rate);if(v&&Number(v)>0){data.rate=Number(v);data.currencyNote="匯率由旅伴手動設定。";mark();render()}}
 async function fetchRate(){try{let r=await fetch("https://open.er-api.com/v6/latest/KRW"),j=await r.json();if(!j.rates||!j.rates.TWD)throw 0;data.rate=j.rates.TWD;data.currencyNote="參考匯率來源：ExchangeRate-API 公開匯率；銀行／信用卡實際匯率可能不同。";mark();render()}catch(e){alert("目前無法取得線上匯率，請手動輸入匯率。")}}
-function luggage(){return panel("🧳 行李準備","勾選完成項目；可新增、修改及刪除，雲端連線後兩人同步。",`
-<div class="totalrow"><div class="metricbox"><small>已完成</small><div class="metric">${data.luggage.filter(x=>x.done).length}/${data.luggage.length}</div></div><div class="metricbox"><small>完成率</small><div class="metric">${data.luggage.length?Math.round(data.luggage.filter(x=>x.done).length/data.luggage.length*100):0}%</div></div></div>
+function luggage(){
+  let total = data.luggage.length;
+  let doneA = data.luggage.filter(x => x.doneA ?? x.done).length;
+  let doneB = data.luggage.filter(x => x.doneB ?? x.done).length;
+  return panel("🧳 行李準備","兩個人各自打勾，雲端連線後即時同步，出發前互相檢查！",`
+<div class="totalrow">
+  <div class="metricbox"><small>${esc(data.travelerA)} 已完成</small><div class="metric">${doneA}/${total}</div></div>
+  <div class="metricbox"><small>${esc(data.travelerB)} 已完成</small><div class="metric">${doneB}/${total}</div></div>
+</div>
 <div class="formrow"><input id="newbag" placeholder="新增行李項目"><input id="bagcat" placeholder="分類（選填）"><button class="btn primary" onclick="addBag()">新增</button></div>
-<div class="list">${data.luggage.map((x,i)=>`<div class="item ${x.done?"done":""}"><input type="checkbox" ${x.done?"checked":""} onchange="data.luggage[${i}].done=this.checked;mark();render()"><div class="grow"><strong>${esc(x.name)}</strong><small>${esc(x.category||"未分類")}</small></div><div class="right"><button class="btn small" onclick="editBag(${i})">編輯</button><button class="btn small danger" onclick="delBag(${i})">刪除</button></div></div>`).join("")}</div>`)}
-function addBag(){let n=val("newbag");if(!n)return;data.luggage.push({id:uid(),name:n,category:val("bagcat"),done:false});mark();render()}
+<div class="list">${data.luggage.map((x,i)=>{
+  let a = !!(x.doneA ?? x.done);
+  let b = !!(x.doneB ?? x.done);
+  return `<div class="item ${(a && b) ? "done" : ""}">
+    <div style="display:flex;gap:8px;align-items:center;margin-top:2px">
+      <label style="display:flex;flex-direction:column;align-items:center;font-size:10px;color:var(--muted);gap:2px;cursor:pointer">
+        <input type="checkbox" ${a?"checked":""} onchange="data.luggage[${i}].doneA=this.checked;mark();render()">
+        <span>${esc(data.travelerA)}</span>
+      </label>
+      <label style="display:flex;flex-direction:column;align-items:center;font-size:10px;color:var(--muted);gap:2px;cursor:pointer">
+        <input type="checkbox" ${b?"checked":""} onchange="data.luggage[${i}].doneB=this.checked;mark();render()">
+        <span>${esc(data.travelerB)}</span>
+      </label>
+    </div>
+    <div class="grow"><strong>${esc(x.name)}</strong><small>${esc(x.category||"未分類")}</small></div>
+    <div class="right"><button class="btn small" onclick="editBag(${i})">編輯</button><button class="btn small danger" onclick="delBag(${i})">刪除</button></div>
+  </div>`;
+}).join("")}</div>`);
+}
+function addBag(){let n=val("newbag");if(!n)return;data.luggage.push({id:uid(),name:n,category:val("bagcat"),done:false,doneA:false,doneB:false});mark();render()}
 function editBag(i){let n=prompt("項目名稱",data.luggage[i].name);if(n===null)return;let c=prompt("分類",data.luggage[i].category);if(c===null)return;data.luggage[i].name=n;data.luggage[i].category=c;mark();render()}
 function delBag(i){if(confirm("刪除此項目？")){data.luggage.splice(i,1);mark();render()}}
 function foods(){let groups=[...new Set(data.foods.map(x=>x.area))];return panel("🍜 想吃的美食清單","收藏不代表一定要去；路過、有空再吃。韓文地址可一鍵複製。",`
