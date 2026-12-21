@@ -165,7 +165,63 @@ async function logoutCloud() {
   setStatus("● 已登出｜目前使用本機儲存");
   msg("已登出。");
 }
+async function ensureSupa(){
+  if(supa) return supa;
+  let url=val("sburl").trim()||localStorage.getItem("sburl"), key=val("sbkey").trim()||localStorage.getItem("sbkey");
+  if(!url||!key) throw Error("請先填入 Supabase URL 與公開金鑰");
+  localStorage.setItem("sburl",url);
+  localStorage.setItem("sbkey",key);
+  await loadSupabase();
+  supa=window.supabase.createClient(url,key);
+  return supa;
+}
 
+async function createRoom(){
+  try{
+    await ensureSupa();
+    let {data:u}=await supa.auth.getUser();
+    if(!u.user) throw Error("請先登入帳號");
+    let code="SEOUL"+Math.random().toString(36).slice(2,6).toUpperCase();
+    let {error:e1}=await supa.from("trips").insert({id:code,created_by:u.user.id});
+    if(e1) throw e1;
+    let {error:e2}=await supa.from("trip_members").insert({trip_id:code,user_id:u.user.id});
+    if(e2) throw e2;
+    let {error:e3}=await supa.from("trip_data").insert({trip_id:code,data});
+    if(e3) throw e3;
+    roomId=code;
+    localStorage.setItem("roomId",code);
+    msg("旅遊空間已建立！邀請碼："+code+"（請分享給旅伴）");
+    let jc=document.getElementById("joincode");
+    if(jc) jc.value=code;
+    subscribe();
+  }catch(e){
+    msg(e.message);
+  }
+}
+
+async function joinRoom(){
+  try{
+    await ensureSupa();
+    let {data:u}=await supa.auth.getUser();
+    if(!u.user) throw Error("請先登入帳號");
+    let code=val("joincode").trim().toUpperCase();
+    if(!code) throw Error("請輸入邀請碼");
+    let {error:e1}=await supa.from("trip_members").upsert({trip_id:code,user_id:u.user.id});
+    if(e1) throw e1;
+    let {data:row,error:e2}=await supa.from("trip_data").select("data").eq("trip_id",code).single();
+    if(e2) throw e2;
+    roomId=code;
+    localStorage.setItem("roomId",code);
+    data={...clone(START),...row.data};
+    saveLocal();
+    render();
+    subscribe();
+    msg("已加入旅遊空間："+code);
+  }catch(e){
+    msg(e.message);
+  }
+}
+ 
 async function pushCloud() {
   if (!online || !roomId || !supa) return;
   try {
