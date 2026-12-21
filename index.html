@@ -182,7 +182,7 @@ async function createRoom(){
     let {data:u}=await supa.auth.getUser();
     if(!u.user) throw Error("請先登入帳號");
     let code="SEOUL"+Math.random().toString(36).slice(2,6).toUpperCase();
-    let {error:e1}=await supa.from("trips").insert({id:code,created_by:u.user.id});
+    let {error:e1}=await supa.from("trip_rooms").insert({id:code,created_by:u.user.id});
     if(e1) throw e1;
     let {error:e2}=await supa.from("trip_members").insert({trip_id:code,user_id:u.user.id});
     if(e2) throw e2;
