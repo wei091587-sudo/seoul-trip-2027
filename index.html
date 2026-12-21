@@ -124,10 +124,25 @@ function luggage(){
 function addBag(){let n=val("newbag");if(!n)return;data.luggage.push({id:uid(),name:n,category:val("bagcat"),done:false,doneA:false,doneB:false});mark();render()}
 function editBag(i){let n=prompt("項目名稱",data.luggage[i].name);if(n===null)return;let c=prompt("分類",data.luggage[i].category);if(c===null)return;data.luggage[i].name=n;data.luggage[i].category=c;mark();render()}
 function delBag(i){if(confirm("刪除此項目？")){data.luggage.splice(i,1);mark();render()}}
-function foods(){let groups=[...new Set(data.foods.map(x=>x.area))];return panel("🍜 想吃的美食清單","收藏不代表一定要去；路過、有空再吃。韓文地址可一鍵複製。",`
+function foods(){
+  let groups=[...new Set(data.foods.map(x=>x.area))];
+  return panel("🍜 想吃的美食清單","收藏不代表一定要去；路過、有空再吃。韓文地址可一鍵複製。",`
 <div class="formrow"><button class="btn primary" onclick="addFood()">＋ 新增美食</button></div>
-${groups.map(g=>`<div class="foodgroup"><h3>${esc(g)}</h3><div class="grid">${data.foods.map((x,i)=>({...x,i})).filter(x=>x.area===g).map(x=>`<div class="card"><h3>${esc(x.name)}</h3><span class="pill">${esc(x.type)}</span><p class="address">📍 ${esc(x.address||"地址待補")}</p><div class="copyline"><button class="btn small" onclick="copyText('${esc(x.address||"")}')">複製韓文地址</button><button class="btn small" onclick="naver('${esc(x.address||x.name)}')">NAVER 導航</button><button class="btn small" onclick="editFood(${x.i})">編輯</button><button class="btn small danger" onclick="delFood(${x.i})">刪除</button></div><p>${esc(x.detail||"")}</p><p class="smalltext">營業時間：${esc(x.hours||"待確認")}<br>${esc(x.transport||"")}</p></div>`).join("")}</div></div>`).join("")}`)}
-function addFood(){let area=prompt("地區","首爾");if(!area)return;let name=prompt("店名");if(!name)return;let addr=prompt("韓文地址（可留空）","")||"";let type=prompt("類型","餐飲")||"餐飲";let detail=prompt("備註","")||"";let hours=prompt("營業時間","待確認")||"待確認";data.foods.push({area,name,address:addr,type,detail,hours});mark();render()}
+${groups.map(g=>`<div class="foodgroup"><h3 style="display:flex;justify-content:space-between;align-items:center">${esc(g)}<button class="btn small" onclick="addFood('${esc(g)}')">＋</button></h3><div class="grid">${data.foods.map((x,i)=>({...x,i})).filter(x=>x.area===g).map(x=>`<div class="card"><h3>${esc(x.name)}</h3><span class="pill">${esc(x.type)}</span><p class="address">📍 ${esc(x.address||"地址待補")}</p><div class="copyline"><button class="btn small" onclick="copyText('${esc(x.address||"")}')">複製韓文地址</button><button class="btn small" onclick="naver('${esc(x.address||x.name)}')">NAVER 導航</button><button class="btn small" onclick="editFood(${x.i})">編輯</button><button class="btn small danger" onclick="delFood(${x.i})">刪除</button></div><p>${esc(x.detail||"")}</p><p class="smalltext">營業時間：${esc(x.hours||"待確認")}<br>${esc(x.transport||"")}</p></div>`).join("")}</div></div>`).join("")}`);
+}
+function addFood(presetArea){
+  let area=presetArea||prompt("地區","首爾");
+  if(!area)return;
+  let name=prompt("店名");
+  if(!name)return;
+  let addr=prompt("韓文地址（可留空）","")||"";
+  let type=prompt("類型","餐飲")||"餐飲";
+  let detail=prompt("備註","")||"";
+  let hours=prompt("營業時間","待確認")||"待確認";
+  data.foods.push({area,name,address:addr,type,detail,hours});
+  mark();
+  render();
+}
 function editFood(i){let x=data.foods[i];for(let k of ["name","area","address","type","detail","hours"]){let v=prompt(({name:"店名",area:"地區",address:"韓文地址",type:"類型",detail:"備註",hours:"營業時間"})[k],x[k]||"");if(v===null)return;x[k]=v}mark();render()}
 function delFood(i){if(confirm("刪除這筆美食？")){data.foods.splice(i,1);mark();render()}}
 function guide(){return panel("🧭 旅遊須知","出發前再核對官方最新公告；以下先整理你提供的備忘。",`
